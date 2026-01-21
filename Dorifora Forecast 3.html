@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Monitor Previsionale Dorifora</title>
+    
+    <!-- Meta tag per Web App (PWA) -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Monitor Dorifora">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#f59e0b">
+    
+    <!-- Link Manifest per facilitare l'installazione su Android -->
+    <link rel="manifest" href="data:application/json;base64,ewogICJkZWZhdWx0X2xvY2FsZSI6ICJpdCIsCiAgIm5hbWUiOiAiTW9uaXRvciBQcmV2aXNpb25hbGUgRG9yaWZvcmEiLAogICJzaG9ydF9uYW1lIjogIkRvcmlmb3JhQXBwIiwKICAic3RhcnRfdXJsIjogIi4iLAogICJkaXNwbGF5IjogInN0YW5kYWxvbmUiLAogICJiYWNrZ3JvdW5kX2NvbG9yIjogIiNmYWNjMTUiLAogICJ0aGVtZV9jb2xvciI6ICIjZTU5ZTAiCn0=">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* Ottimizzazioni Mobile */
+        body {
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            overscroll-behavior-y: contain;
+        }
+        
+        .card { border-radius: 1.25rem; box-shadow: 0 4px 20px -5px rgba(0, 0, 0, 0.1); }
+        .status-badge { transition: all 0.3s ease; }
+        .pulse-red { animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
+        
+        .geo-loading { animation: spin 1s linear infinite; }
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+        .beetle-icon {
+            filter: drop-shadow(0 2px 4px rgba(0,0,0,0.1));
+        }
+
+        .btn-touch {
+            min-height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .safe-area-pt { padding-top: env(safe-area-inset-top); }
+
+        /* Stile per il suggerimento installazione */
+        #installGuide {
+            transform: translateY(110%);
+            transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        #installGuide.show {
+            transform: translateY(0);
+        }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen text-slate-900 pb-24">
+    <div class="max-w-md mx-auto px-4 safe-area-pt">
+        
+        <!-- Header App Style -->
+        <div class="flex items-center justify-between py-6">
+            <div class="flex items-center space-x-3">
+                <svg width="50" height="50" viewBox="0 0 100 100" class="beetle-icon">
+                    <ellipse cx="50" cy="55" rx="35" ry="40" fill="#facc15" stroke="#1e293b" stroke-width="2"/>
+                    <path d="M50 15 L50 95" stroke="#1e293b" stroke-width="3"/>
+                    <path d="M35 22 Q35 55 35 88" stroke="#1e293b" stroke-width="3" fill="none"/>
+                    <path d="M22 35 Q22 55 22 75" stroke="#1e293b" stroke-width="3" fill="none"/>
+                    <path d="M65 22 Q65 55 65 88" stroke="#1e293b" stroke-width="3" fill="none"/>
+                    <path d="M78 35 Q78 55 78 75" stroke="#1e293b" stroke-width="3" fill="none"/>
+                    <path d="M30 35 Q50 10 70 35" fill="#f59e0b" stroke="#1e293b" stroke-width="2"/>
+                    <circle cx="42" cy="28" r="2" fill="#1e293b"/>
+                    <circle cx="58" cy="28" r="2" fill="#1e293b"/>
+                    <circle cx="50" cy="22" r="1.5" fill="#1e293b"/>
+                    <path d="M40 15 L30 5" stroke="#1e293b" stroke-width="1.5"/>
+                    <path d="M60 15 L70 5" stroke="#1e293b" stroke-width="1.5"/>
+                </svg>
+                <div>
+                    <h1 class="text-xl font-black text-slate-800 tracking-tight leading-none">Monitor Dorifora</h1>
+                    <p class="text-slate-500 text-[10px] font-bold uppercase tracking-wider mt-1">Modello Leptinotarsa</p>
+                </div>
+            </div>
+            
+            <button id="geoBtn" onclick="getLocation()" class="bg-amber-500 hover:bg-amber-600 text-white w-12 h-12 rounded-2xl shadow-lg transition-all active:scale-90 flex items-center justify-center" title="Usa la mia posizione">
+                <svg id="geoIcon" xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+            </button>
+        </div>
+
+        <div id="geoError" class="hidden mb-4 p-4 bg-red-50 border border-red-100 text-red-600 rounded-xl text-xs font-bold text-center"></div>
+
+        <!-- Dashboard Risultati -->
+        <div class="bg-white p-6 card mb-6 relative border border-slate-100 min-h-[180px] flex flex-col justify-center">
+            <div id="loading" class="hidden text-center text-slate-500">
+                <div class="geo-loading h-8 w-8 border-4 border-amber-500 border-t-transparent rounded-full mx-auto mb-3"></div>
+                <p class="text-xs font-bold uppercase tracking-widest">Sincronizzazione meteo...</p>
+            </div>
+            
+            <div id="results" class="hidden text-center">
+                <p class="text-slate-400 text-[9px] font-black uppercase tracking-[0.3em] mb-1">Accumulo Termico 30gg</p>
+                <div class="flex items-baseline justify-center">
+                    <div id="gddValue" class="text-6xl font-black text-slate-800 tracking-tighter">0.0</div>
+                    <span class="text-xl font-bold text-slate-300 ml-1">°C</span>
+                </div>
+                <div id="statusBadge" class="status-badge inline-block px-6 py-2 mt-4 rounded-full text-[10px] font-black uppercase tracking-widest border"></div>
+            </div>
+
+            <div id="welcome" class="text-center">
+                <p class="text-slate-400 font-bold text-xs uppercase tracking-widest">Pronto per l'analisi</p>
+                <p class="text-slate-400 text-[11px] mt-2 px-6">Tocca il tasto GPS in alto per rilevare i dati del tuo campo.</p>
+            </div>
+        </div>
+
+        <!-- Tab Configurazione -->
+        <div class="bg-white p-5 card border border-slate-100 mb-6">
+            <div class="grid grid-cols-2 gap-3 mb-4">
+                <div>
+                    <label class="block text-[9px] font-black text-slate-400 mb-1 tracking-widest">LATITUDINE</label>
+                    <input type="number" id="lat" value="44.49" step="0.0001" class="w-full bg-slate-50 border-none p-3 rounded-xl text-sm font-bold focus:ring-2 focus:ring-amber-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-[9px] font-black text-slate-400 mb-1 tracking-widest">LONGITUDINE</label>
+                    <input type="number" id="lon" value="11.34" step="0.0001" class="w-full bg-slate-50 border-none p-3 rounded-xl text-sm font-bold focus:ring-2 focus:ring-amber-500 outline-none">
+                </div>
+            </div>
+            <button onclick="fetchWeatherData()" id="btnAction" class="w-full bg-slate-900 text-white font-black py-4 rounded-2xl transition active:scale-95 shadow-lg uppercase tracking-widest text-xs btn-touch">
+                Aggiorna Modello
+            </button>
+        </div>
+
+        <!-- Grafico -->
+        <div class="bg-white p-4 card mb-6 border border-slate-100">
+            <h2 class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-4 flex items-center">
+                <span class="w-2 h-2 bg-amber-500 rounded-full mr-2"></span>
+                Trend Gradi Giorno
+            </h2>
+            <div class="h-48">
+                <canvas id="mainChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Info Card -->
+        <div class="bg-amber-900 text-amber-100 p-5 rounded-3xl shadow-xl mb-8">
+            <h3 class="font-black text-[10px] uppercase tracking-[0.2em] mb-3 text-amber-400">Consiglio Tecnico</h3>
+            <p id="adviceText" class="text-xs leading-relaxed font-medium">
+                Inserisci i dati per ricevere consigli personalizzati sul momento ideale per il trattamento.
+            </p>
+        </div>
+        
+        <p class="text-center text-[9px] text-slate-400 mb-8 font-bold uppercase tracking-widest">AgroTech Monitor v2.2</p>
+    </div>
+
+    <!-- Guida all'installazione dinamica -->
+    <div id="installGuide" class="fixed bottom-0 left-0 right-0 p-6 bg-white border-t border-slate-200 shadow-[0_-15px_30px_-5px_rgba(0,0,0,0.15)] z-50 rounded-t-[2.5rem]">
+        <div class="max-w-md mx-auto">
+            <div class="flex items-start space-x-4">
+                <div class="bg-amber-100 p-3 rounded-2xl">
+                    <svg class="w-6 h-6 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                    </svg>
+                </div>
+                <div class="flex-1">
+                    <h4 id="guideTitle" class="text-sm font-black text-slate-800 uppercase tracking-tight">Installa come App</h4>
+                    <p id="installSteps" class="text-[11px] text-slate-500 mt-2 leading-relaxed">
+                        Caricamento istruzioni...
+                    </p>
+                </div>
+                <button onclick="closeGuide()" class="bg-slate-100 text-slate-400 hover:text-slate-600 p-2 rounded-full">
+                    <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"></path></svg>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let myChart = null;
+        const T_BASE = 12.0;
+
+        window.onload = function() {
+            const isStandalone = window.navigator.standalone || window.matchMedia('(display-mode: standalone)').matches;
+            
+            // Se non è già "installata", mostra la guida
+            if (!isStandalone) {
+                const guide = document.getElementById('installGuide');
+                const steps = document.getElementById('installSteps');
+                const title = document.getElementById('guideTitle');
+                
+                const ua = navigator.userAgent || navigator.vendor || window.opera;
+                const isiOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+                const isInApp = (ua.indexOf("FBAN") > -1) || (ua.indexOf("FBAV") > -1) || (ua.indexOf("Instagram") > -1) || (ua.indexOf("WhatsApp") > -1);
+
+                if (isInApp) {
+                    title.innerText = "Attenzione: Browser limitato";
+                    steps.innerHTML = 'Stai visualizzando il file dentro un\'altra app. Tocca l\'icona dei <span class="font-bold text-slate-800">3 puntini</span> o della <span class="font-bold text-slate-800">bussola</span> e scegli <span class="font-bold text-slate-800">"Apri in Safari"</span> o <span class="font-bold text-slate-800">"Apri in Chrome"</span>. Solo da lì potrai aggiungerlo alla Home.';
+                } else if (isiOS) {
+                    steps.innerHTML = 'Tocca l\'icona <span class="font-bold text-amber-600">Condividi</span> (quadrato con freccia in alto) in basso al centro e scorri l\'elenco finché non trovi <span class="font-bold text-slate-800">"Aggiungi alla schermata Home"</span>.';
+                } else {
+                    steps.innerHTML = 'Tocca i <span class="font-bold text-slate-800">3 puntini</span> in alto a destra nel browser e seleziona <span class="font-bold text-slate-800">"Installa applicazione"</span> oppure <span class="font-bold text-slate-800">"Aggiungi a Home"</span>.';
+                }
+                
+                setTimeout(() => guide.classList.add('show'), 1200);
+            }
+        };
+
+        function closeGuide() {
+            document.getElementById('installGuide').classList.remove('show');
+        }
+
+        function getLocation() {
+            const geoBtn = document.getElementById('geoBtn');
+            const geoIcon = document.getElementById('geoIcon');
+            const errorBox = document.getElementById('geoError');
+            
+            errorBox.classList.add('hidden');
+            geoBtn.classList.add('opacity-50');
+            geoIcon.classList.add('geo-loading');
+
+            navigator.geolocation.getCurrentPosition(
+                (position) => {
+                    document.getElementById('lat').value = position.coords.latitude.toFixed(5);
+                    document.getElementById('lon').value = position.coords.longitude.toFixed(5);
+                    geoBtn.classList.remove('opacity-50');
+                    geoIcon.classList.remove('geo-loading');
+                    fetchWeatherData();
+                },
+                (error) => {
+                    geoBtn.classList.remove('opacity-50');
+                    geoIcon.classList.remove('geo-loading');
+                    showGeoError("Per usare il GPS, assicurati di aver aperto il file in Chrome o Safari.");
+                },
+                { enableHighAccuracy: true, timeout: 8000 }
+            );
+        }
+
+        function showGeoError(message) {
+            const errorBox = document.getElementById('geoError');
+            errorBox.innerText = message;
+            errorBox.classList.remove('hidden');
+        }
+
+        async function fetchWeatherData() {
+            const lat = document.getElementById('lat').value;
+            const lon = document.getElementById('lon').value;
+            const loading = document.getElementById('loading');
+            const results = document.getElementById('results');
+            const welcome = document.getElementById('welcome');
+
+            loading.classList.remove('hidden');
+            results.classList.add('hidden');
+            welcome.classList.add('hidden');
+
+            const endDate = new Date().toISOString().split('T')[0];
+            const startDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+
+            try {
+                const response = await fetch(`https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lon}&start_date=${startDate}&end_date=${endDate}&daily=temperature_2m_max,temperature_2m_min&timezone=auto`);
+                const data = await response.json();
+                if (data.daily) processData(data.daily);
+            } catch (e) {
+                alert("Errore di connessione. Verifica di essere online.");
+                welcome.classList.remove('hidden');
+            } finally {
+                loading.classList.add('hidden');
+            }
+        }
+
+        function processData(daily) {
+            let accumulated = 0;
+            const labels = [];
+            const values = [];
+
+            daily.time.forEach((date, i) => {
+                const avg = (daily.temperature_2m_max[i] + daily.temperature_2m_min[i]) / 2;
+                const gdd = Math.max(0, avg - T_BASE);
+                accumulated += gdd;
+                labels.push(date.split('-').reverse().slice(0,2).join('/'));
+                values.push(accumulated.toFixed(1));
+            });
+
+            document.getElementById('results').classList.remove('hidden');
+            document.getElementById('gddValue').innerText = accumulated.toFixed(1);
+            updateStatus(accumulated);
+            renderChart(labels, values);
+        }
+
+        function updateStatus(gdd) {
+            const badge = document.getElementById('statusBadge');
+            const advice = document.getElementById('adviceText');
+            
+            if (gdd < 50) {
+                badge.innerText = "Svernamento";
+                badge.className = "status-badge inline-block px-6 py-2 mt-4 rounded-full text-[10px] font-black bg-slate-100 text-slate-500 border-slate-200";
+                advice.innerText = "Gli adulti stanno uscendo dal suolo. Prepara le trappole per il monitoraggio visivo.";
+            } else if (gdd < 120) {
+                badge.innerText = "Ovodeposizione";
+                badge.className = "status-badge inline-block px-6 py-2 mt-4 rounded-full text-[10px] font-black bg-amber-100 text-amber-700 border-amber-200";
+                advice.innerText = "Uova presenti sotto le foglie. Monitorare ogni 2 giorni. Trattamento non ancora necessario.";
+            } else if (gdd < 300) {
+                badge.innerText = "Larve L1-L2 (Intervenire)";
+                badge.className = "status-badge inline-block px-6 py-2 mt-4 rounded-full text-[10px] font-black bg-red-600 text-white border-red-700 pulse-red shadow-lg shadow-red-200";
+                advice.innerText = "MOMENTO IDEALE: Intervenire ora con prodotti ovo-larvicidi per la massima efficacia biologica.";
+            } else {
+                badge.innerText = "Infestazione Alta";
+                badge.className = "status-badge inline-block px-8 py-3 mt-4 rounded-full text-[10px] font-black bg-purple-700 text-white border-purple-900";
+                advice.innerText = "Le larve sono grandi e molto voraci. Intervento d'urgenza necessario per salvare il fogliame.";
+            }
+        }
+
+        function renderChart(labels, data) {
+            const ctx = document.getElementById('mainChart').getContext('2d');
+            if (myChart) myChart.destroy();
+            
+            myChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: data,
+                        borderColor: '#f59e0b',
+                        backgroundColor: 'rgba(245, 158, 11, 0.1)',
+                        fill: true,
+                        tension: 0.4,
+                        borderWidth: 4,
+                        pointRadius: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { 
+                            beginAtZero: true, 
+                            grid: { color: '#f1f5f9' },
+                            ticks: { font: { size: 9, weight: 'bold' } }
+                        },
+                        x: { 
+                            grid: { display: false },
+                            ticks: { 
+                                font: { size: 8, weight: 'bold' },
+                                maxRotation: 0,
+                                autoSkip: true,
+                                maxTicksLimit: 6
+                            }
+                        }
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
