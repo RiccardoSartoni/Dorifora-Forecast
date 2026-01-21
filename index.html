@@ -78,7 +78,7 @@
                 </svg>
                 <div>
                     <h1 class="text-xl font-black text-slate-800 tracking-tight leading-none">Monitor Dorifora</h1>
-                    <p class="text-slate-500 text-[10px] font-bold uppercase tracking-wider mt-1">Modello Leptinotarsa</p>
+                    <p class="text-slate-500 text-[10px] font-bold uppercase tracking-wider mt-1">Modello Multiciclo</p>
                 </div>
             </div>
             
@@ -96,11 +96,11 @@
         <div class="bg-white p-6 card mb-6 relative border border-slate-100 min-h-[180px] flex flex-col justify-center">
             <div id="loading" class="hidden text-center text-slate-500">
                 <div class="geo-loading h-8 w-8 border-4 border-amber-500 border-t-transparent rounded-full mx-auto mb-3"></div>
-                <p class="text-xs font-bold uppercase tracking-widest">Sincronizzazione meteo...</p>
+                <p class="text-xs font-bold uppercase tracking-widest">Analisi climatica...</p>
             </div>
             
             <div id="results" class="hidden text-center">
-                <p class="text-slate-400 text-[9px] font-black uppercase tracking-[0.3em] mb-1">Accumulo Termico 30gg</p>
+                <p id="genLabel" class="text-slate-400 text-[9px] font-black uppercase tracking-[0.3em] mb-1">Accumulo Totale Stagione</p>
                 <div class="flex items-baseline justify-center">
                     <div id="gddValue" class="text-6xl font-black text-slate-800 tracking-tighter">0.0</div>
                     <span class="text-xl font-bold text-slate-300 ml-1">°C</span>
@@ -110,7 +110,7 @@
 
             <div id="welcome" class="text-center">
                 <p class="text-slate-400 font-bold text-xs uppercase tracking-widest">Pronto per l'analisi</p>
-                <p class="text-slate-400 text-[11px] mt-2 px-6">Tocca il tasto GPS in alto per rilevare i dati del tuo campo.</p>
+                <p class="text-slate-400 text-[11px] mt-2 px-6">Rileva la posizione per calcolare la fase del ciclo biologico.</p>
             </div>
         </div>
 
@@ -127,7 +127,7 @@
                 </div>
             </div>
             <button onclick="fetchWeatherData()" id="btnAction" class="w-full bg-slate-900 text-white font-black py-4 rounded-2xl transition active:scale-95 shadow-lg uppercase tracking-widest text-xs btn-touch">
-                Aggiorna Modello
+                Calcola Modello
             </button>
         </div>
 
@@ -135,7 +135,7 @@
         <div class="bg-white p-4 card mb-6 border border-slate-100">
             <h2 class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-4 flex items-center">
                 <span class="w-2 h-2 bg-amber-500 rounded-full mr-2"></span>
-                Trend Gradi Giorno
+                Trend Gradi Giorno (60gg)
             </h2>
             <div class="h-48">
                 <canvas id="mainChart"></canvas>
@@ -144,16 +144,16 @@
 
         <!-- Info Card -->
         <div class="bg-amber-900 text-amber-100 p-5 rounded-3xl shadow-xl mb-8">
-            <h3 class="font-black text-[10px] uppercase tracking-[0.2em] mb-3 text-amber-400">Consiglio Tecnico</h3>
+            <h3 class="font-black text-[10px] uppercase tracking-[0.2em] mb-3 text-amber-400">Analisi Bio-Tecnica</h3>
             <p id="adviceText" class="text-xs leading-relaxed font-medium">
-                Inserisci i dati per ricevere consigli personalizzati sul momento ideale per il trattamento.
+                Il modello analizzerà l'accumulo termico per determinare la generazione e lo stadio larvale prevalente.
             </p>
         </div>
         
-        <p class="text-center text-[9px] text-slate-400 mb-8 font-bold uppercase tracking-widest">AgroTech Monitor v2.2</p>
+        <p class="text-center text-[9px] text-slate-400 mb-8 font-bold uppercase tracking-widest">AgroTech Monitor v3.1</p>
     </div>
 
-    <!-- Guida all'installazione dinamica -->
+    <!-- Guida all'installazione -->
     <div id="installGuide" class="fixed bottom-0 left-0 right-0 p-6 bg-white border-t border-slate-200 shadow-[0_-15px_30px_-5px_rgba(0,0,0,0.15)] z-50 rounded-t-[2.5rem]">
         <div class="max-w-md mx-auto">
             <div class="flex items-start space-x-4">
@@ -165,7 +165,7 @@
                 <div class="flex-1">
                     <h4 id="guideTitle" class="text-sm font-black text-slate-800 uppercase tracking-tight">Installa come App</h4>
                     <p id="installSteps" class="text-[11px] text-slate-500 mt-2 leading-relaxed">
-                        Caricamento istruzioni...
+                        Caricamento...
                     </p>
                 </div>
                 <button onclick="closeGuide()" class="bg-slate-100 text-slate-400 hover:text-slate-600 p-2 rounded-full">
@@ -178,29 +178,26 @@
     <script>
         let myChart = null;
         const T_BASE = 12.0;
+        const GDD_PER_CYCLE = 500; // Gradi giorno necessari per un ciclo completo approssimativo
 
         window.onload = function() {
             const isStandalone = window.navigator.standalone || window.matchMedia('(display-mode: standalone)').matches;
-            
-            // Se non è già "installata", mostra la guida
             if (!isStandalone) {
                 const guide = document.getElementById('installGuide');
                 const steps = document.getElementById('installSteps');
                 const title = document.getElementById('guideTitle');
-                
                 const ua = navigator.userAgent || navigator.vendor || window.opera;
                 const isiOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
                 const isInApp = (ua.indexOf("FBAN") > -1) || (ua.indexOf("FBAV") > -1) || (ua.indexOf("Instagram") > -1) || (ua.indexOf("WhatsApp") > -1);
 
                 if (isInApp) {
                     title.innerText = "Attenzione: Browser limitato";
-                    steps.innerHTML = 'Stai visualizzando il file dentro un\'altra app. Tocca l\'icona dei <span class="font-bold text-slate-800">3 puntini</span> o della <span class="font-bold text-slate-800">bussola</span> e scegli <span class="font-bold text-slate-800">"Apri in Safari"</span> o <span class="font-bold text-slate-800">"Apri in Chrome"</span>. Solo da lì potrai aggiungerlo alla Home.';
+                    steps.innerHTML = 'Tocca <span class="font-bold">"Apri in Safari"</span> o <span class="font-bold">"Apri in Chrome"</span> per poter salvare l\'icona.';
                 } else if (isiOS) {
-                    steps.innerHTML = 'Tocca l\'icona <span class="font-bold text-amber-600">Condividi</span> (quadrato con freccia in alto) in basso al centro e scorri l\'elenco finché non trovi <span class="font-bold text-slate-800">"Aggiungi alla schermata Home"</span>.';
+                    steps.innerHTML = 'Tocca <span class="font-bold text-amber-600">Condividi</span> e poi <span class="font-bold">"Aggiungi alla schermata Home"</span>.';
                 } else {
-                    steps.innerHTML = 'Tocca i <span class="font-bold text-slate-800">3 puntini</span> in alto a destra nel browser e seleziona <span class="font-bold text-slate-800">"Installa applicazione"</span> oppure <span class="font-bold text-slate-800">"Aggiungi a Home"</span>.';
+                    steps.innerHTML = 'Tocca i <span class="font-bold text-slate-800">3 puntini</span> e seleziona <span class="font-bold text-slate-800">"Installa applicazione"</span>.';
                 }
-                
                 setTimeout(() => guide.classList.add('show'), 1200);
             }
         };
@@ -213,7 +210,6 @@
             const geoBtn = document.getElementById('geoBtn');
             const geoIcon = document.getElementById('geoIcon');
             const errorBox = document.getElementById('geoError');
-            
             errorBox.classList.add('hidden');
             geoBtn.classList.add('opacity-50');
             geoIcon.classList.add('geo-loading');
@@ -229,7 +225,7 @@
                 (error) => {
                     geoBtn.classList.remove('opacity-50');
                     geoIcon.classList.remove('geo-loading');
-                    showGeoError("Per usare il GPS, assicurati di aver aperto il file in Chrome o Safari.");
+                    showGeoError("Attiva il GPS e assicurati che il sito sia HTTPS.");
                 },
                 { enableHighAccuracy: true, timeout: 8000 }
             );
@@ -253,14 +249,14 @@
             welcome.classList.add('hidden');
 
             const endDate = new Date().toISOString().split('T')[0];
-            const startDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+            const startDate = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
 
             try {
                 const response = await fetch(`https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lon}&start_date=${startDate}&end_date=${endDate}&daily=temperature_2m_max,temperature_2m_min&timezone=auto`);
                 const data = await response.json();
                 if (data.daily) processData(data.daily);
             } catch (e) {
-                alert("Errore di connessione. Verifica di essere online.");
+                alert("Errore caricamento dati meteo.");
                 welcome.classList.remove('hidden');
             } finally {
                 loading.classList.add('hidden');
@@ -282,37 +278,48 @@
 
             document.getElementById('results').classList.remove('hidden');
             document.getElementById('gddValue').innerText = accumulated.toFixed(1);
-            updateStatus(accumulated);
+            
+            updateCycleStatus(accumulated);
             renderChart(labels, values);
         }
 
-        function updateStatus(gdd) {
+        function updateCycleStatus(totalGdd) {
             const badge = document.getElementById('statusBadge');
             const advice = document.getElementById('adviceText');
+            const genLabel = document.getElementById('genLabel');
             
-            if (gdd < 50) {
-                badge.innerText = "Svernamento";
+            // Logica del ciclo infinito (Modulo)
+            const generation = Math.floor(totalGdd / GDD_PER_CYCLE) + 1;
+            const currentCycleGdd = totalGdd % GDD_PER_CYCLE;
+
+            genLabel.innerText = `Generazione ${generation} (Accumulo Stagione)`;
+
+            if (currentCycleGdd < 50) {
+                badge.innerText = `Uscita Adulti - Gen ${generation}`;
                 badge.className = "status-badge inline-block px-6 py-2 mt-4 rounded-full text-[10px] font-black bg-slate-100 text-slate-500 border-slate-200";
-                advice.innerText = "Gli adulti stanno uscendo dal suolo. Prepara le trappole per il monitoraggio visivo.";
-            } else if (gdd < 120) {
-                badge.innerText = "Ovodeposizione";
+                advice.innerText = `Siamo all'inizio del ciclo ${generation}. Monitorare la ricomparsa degli adulti per prevenire l'infestazione.`;
+            } else if (currentCycleGdd < 120) {
+                badge.innerText = `Ovodeposizione - Gen ${generation}`;
                 badge.className = "status-badge inline-block px-6 py-2 mt-4 rounded-full text-[10px] font-black bg-amber-100 text-amber-700 border-amber-200";
-                advice.innerText = "Uova presenti sotto le foglie. Monitorare ogni 2 giorni. Trattamento non ancora necessario.";
-            } else if (gdd < 300) {
-                badge.innerText = "Larve L1-L2 (Intervenire)";
+                advice.innerText = `Piena ovodeposizione per la generazione ${generation}. Ispezionare la pagina inferiore delle foglie.`;
+            } else if (currentCycleGdd < 300) {
+                badge.innerText = `Picco Larve - Gen ${generation}`;
                 badge.className = "status-badge inline-block px-6 py-2 mt-4 rounded-full text-[10px] font-black bg-red-600 text-white border-red-700 pulse-red shadow-lg shadow-red-200";
-                advice.innerText = "MOMENTO IDEALE: Intervenire ora con prodotti ovo-larvicidi per la massima efficacia biologica.";
+                advice.innerText = `FINESTRA INTERVENTO: Larve giovani presenti. Questo è il momento di massima efficacia per i trattamenti.`;
+            } else if (currentCycleGdd < 450) {
+                badge.innerText = `Impupamento - Gen ${generation}`;
+                badge.className = "status-badge inline-block px-6 py-2 mt-4 rounded-full text-[10px] font-black bg-orange-500 text-white border-orange-700";
+                advice.innerText = `Le larve della gen ${generation} si spostano nel suolo. I trattamenti fogliari sono ora meno efficaci.`;
             } else {
-                badge.innerText = "Infestazione Alta";
-                badge.className = "status-badge inline-block px-8 py-3 mt-4 rounded-full text-[10px] font-black bg-purple-700 text-white border-purple-900";
-                advice.innerText = "Le larve sono grandi e molto voraci. Intervento d'urgenza necessario per salvare il fogliame.";
+                badge.innerText = `Transizione Ciclo ${generation+1}`;
+                badge.className = "status-badge inline-block px-6 py-2 mt-4 rounded-full text-[10px] font-black bg-purple-100 text-purple-800 border-purple-300";
+                advice.innerText = `Chiusura del ciclo ${generation}. A breve emergeranno i nuovi adulti che daranno vita alla generazione ${generation + 1}.`;
             }
         }
 
         function renderChart(labels, data) {
             const ctx = document.getElementById('mainChart').getContext('2d');
             if (myChart) myChart.destroy();
-            
             myChart = new Chart(ctx, {
                 type: 'line',
                 data: {
@@ -332,25 +339,12 @@
                     maintainAspectRatio: false,
                     plugins: { legend: { display: false } },
                     scales: {
-                        y: { 
-                            beginAtZero: true, 
-                            grid: { color: '#f1f5f9' },
-                            ticks: { font: { size: 9, weight: 'bold' } }
-                        },
-                        x: { 
-                            grid: { display: false },
-                            ticks: { 
-                                font: { size: 8, weight: 'bold' },
-                                maxRotation: 0,
-                                autoSkip: true,
-                                maxTicksLimit: 6
-                            }
-                        }
+                        y: { beginAtZero: true, grid: { color: '#f1f5f9' }, ticks: { font: { size: 9, weight: 'bold' } } },
+                        x: { grid: { display: false }, ticks: { font: { size: 8, weight: 'bold' }, maxRotation: 0, autoSkip: true, maxTicksLimit: 6 } }
                     }
                 }
             });
         }
     </script>
 </body>
-
 </html>
