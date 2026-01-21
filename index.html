@@ -54,6 +54,14 @@
         #installGuide.show {
             transform: translateY(0);
         }
+
+        .map-container {
+            width: 100%;
+            height: 200px;
+            border-radius: 1rem;
+            overflow: hidden;
+            border: 1px solid #e2e8f0;
+        }
     </style>
 </head>
 <body class="bg-slate-50 min-h-screen text-slate-900 pb-24">
@@ -126,6 +134,12 @@
                     <input type="number" id="lon" value="11.34" step="0.0001" class="w-full bg-slate-50 border-none p-3 rounded-xl text-sm font-bold focus:ring-2 focus:ring-amber-500 outline-none">
                 </div>
             </div>
+
+            <!-- Mappa Satellitare -->
+            <div id="mapFrame" class="map-container mb-4 hidden">
+                <iframe id="googleMap" width="100%" height="100%" frameborder="0" style="border:0" allowfullscreen></iframe>
+            </div>
+
             <button onclick="fetchWeatherData()" id="btnAction" class="w-full bg-slate-900 text-white font-black py-4 rounded-2xl transition active:scale-95 shadow-lg uppercase tracking-widest text-xs btn-touch">
                 Calcola Modello
             </button>
@@ -206,6 +220,14 @@
             document.getElementById('installGuide').classList.remove('show');
         }
 
+        function updateMap(lat, lon) {
+            const mapFrame = document.getElementById('mapFrame');
+            const googleMap = document.getElementById('googleMap');
+            mapFrame.classList.remove('hidden');
+            // Utilizzo dell'API di Google Maps Embed per visualizzazione satellitare con pin
+            googleMap.src = `https://maps.google.com/maps?q=${lat},${lon}&t=k&z=17&ie=UTF8&iwloc=&output=embed`;
+        }
+
         function getLocation() {
             const geoBtn = document.getElementById('geoBtn');
             const geoIcon = document.getElementById('geoIcon');
@@ -216,10 +238,14 @@
 
             navigator.geolocation.getCurrentPosition(
                 (position) => {
-                    document.getElementById('lat').value = position.coords.latitude.toFixed(5);
-                    document.getElementById('lon').value = position.coords.longitude.toFixed(5);
+                    const lat = position.coords.latitude.toFixed(5);
+                    const lon = position.coords.longitude.toFixed(5);
+                    document.getElementById('lat').value = lat;
+                    document.getElementById('lon').value = lon;
                     geoBtn.classList.remove('opacity-50');
                     geoIcon.classList.remove('geo-loading');
+                    
+                    updateMap(lat, lon);
                     fetchWeatherData();
                 },
                 (error) => {
@@ -247,6 +273,8 @@
             loading.classList.remove('hidden');
             results.classList.add('hidden');
             welcome.classList.add('hidden');
+
+            updateMap(lat, lon);
 
             const endDate = new Date().toISOString().split('T')[0];
             const startDate = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
@@ -288,6 +316,14 @@
             const advice = document.getElementById('adviceText');
             const genLabel = document.getElementById('genLabel');
             
+            if (totalGdd <= 0) {
+                genLabel.innerText = `Fase Invernale`;
+                badge.innerText = `Diapausa`;
+                badge.className = "status-badge inline-block px-6 py-2 mt-4 rounded-full text-[10px] font-black bg-blue-50 text-blue-600 border-blue-100";
+                advice.innerText = `Diapausa: gli adulti stanno svernando nel terreno. Le temperature non hanno ancora raggiunto la soglia di sviluppo (12°C).`;
+                return;
+            }
+
             // Logica del ciclo infinito (Modulo)
             const generation = Math.floor(totalGdd / GDD_PER_CYCLE) + 1;
             const currentCycleGdd = totalGdd % GDD_PER_CYCLE;
